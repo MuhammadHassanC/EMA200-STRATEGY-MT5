@@ -114,6 +114,7 @@ input int            InpVolAvgPeriod     = 20;                             // Vo
 
 //--- Recovery
 input string         Sep8                = "=== Recovery Settings ===";    // ─────────────
+input bool           InpEnableRecovery   = true;                           // Enable Recovery Mode (ON/OFF)
 input ENUM_RECOVERY_ORDER InpRecoveryOrder = RECOVERY_ANY_ORDER;           // Recovery Order
 
 //--- Trading Time Windows
@@ -181,6 +182,7 @@ datetime g_condC_crossTime   = 0;
 
 //--- Current position tracking
 ulong    g_currentTicket   = 0;
+ulong    g_currentPosId    = 0;
 double   g_entryPrice      = 0;
 double   g_currentSL       = 0;
 double   g_currentTP       = 0;
@@ -236,7 +238,7 @@ int OnInit()
    //--- Initialize trade object
    g_trade.SetExpertMagicNumber(InpMagicNumber);
    g_trade.SetDeviationInPoints(10);
-   g_trade.SetTypeFilling(ORDER_FILLING_FOK);
+   g_trade.SetTypeFilling(GetSupportedFillingMode());
 
    //--- Cache symbol info
    if(!g_symInfo.Name(_Symbol))
@@ -268,8 +270,13 @@ int OnInit()
    //--- State file name (unique per magic + symbol)
    g_stateFile = StringFormat("EMA200_STATE_%d_%s.txt", InpMagicNumber, _Symbol);
 
-   //--- Load persisted state
-   LoadState();
+   //--- Load persisted state (skip in Strategy Tester so each test starts clean)
+   if(!MQLInfoInteger(MQL_TESTER))
+      LoadState();
+
+   //--- If Recovery was turned OFF, do not stay stuck in Recovery stage
+   if(!InpEnableRecovery && g_cycleStage == STAGE_RECOVERY)
+      g_cycleStage = STAGE_NORMAL_EMA;
 
    //--- Check for existing open position
    ScanExistingPosition();
@@ -506,6 +513,7 @@ void ScanExistingPosition()
             g_posInfo.Symbol() == _Symbol)
          {
             g_currentTicket = g_posInfo.Ticket();
+            g_currentPosId  = (ulong)g_posInfo.Identifier();
             g_entryPrice    = g_posInfo.PriceOpen();
             g_currentSL     = g_posInfo.StopLoss();
             g_currentTP     = g_posInfo.TakeProfit();
@@ -518,8 +526,8 @@ void ScanExistingPosition()
                   g_ctcApplied = true;
             }
 
-            PrintFormat("Found existing position. Ticket=%d Entry=%.5f SL=%.5f TP=%.5f",
-                        g_currentTicket, g_entryPrice, g_currentSL, g_currentTP);
+            PrintFormat("Found existing position. Ticket=%I64u PosID=%I64u Entry=%.5f SL=%.5f TP=%.5f",
+                        g_currentTicket, g_currentPosId, g_entryPrice, g_currentSL, g_currentTP);
             return;
          }
       }
@@ -527,6 +535,7 @@ void ScanExistingPosition()
 
    //--- No existing position
    g_currentTicket = 0;
+   g_currentPosId  = 0;
 }
 
 //+------------------------------------------------------------------+
@@ -614,13 +623,13 @@ void CheckCTCBreakeven()
 //+------------------------------------------------------------------+
 void OnPositionClosed()
 {
-   PrintFormat("Position closed. Ticket=%d Entry=%.5f Stage=%d",
-               g_currentTicket, g_entryPrice, (int)g_cycleStage);
+   PrintFormat("Position closed. Ticket=%I64u PosID=%I64u Entry=%.5f Stage=%d",
+               g_currentTicket, g_currentPosId, g_entryPrice, (int)g_cycleStage);
 
    //--- Determine how the position closed
    bool closedBySL = false;
    bool closedByTP = false;
-   DetermineCloseReason(g_currentTicket, closedBySL, closedByTP);
+   DetermineCloseReason(g_currentPosId, closedBySL, closedByTP);
 
    //--- Determine success/failure
    bool isFailure = false;
@@ -657,6 +666,7 @@ void OnPositionClosed()
 
    //--- Reset position tracking
    g_currentTicket = 0;
+   g_currentPosId  = 0;
    g_entryPrice    = 0;
    g_currentSL     = 0;
    g_currentTP     = 0;
@@ -671,15 +681,21 @@ void OnPositionClosed()
 //+------------------------------------------------------------------+
 //| DETERMINE CLOSE REASON FROM DEAL HISTORY                         |
 //+------------------------------------------------------------------+
-void DetermineCloseReason(ulong ticket, bool &bySL, bool &byTP)
+void DetermineCloseReason(ulong posId, bool &bySL, bool &byTP)
 {
    bySL = false;
    byTP = false;
 
-   //--- Search recent deal history
-   datetime from = TimeCurrent() - 86400; // Last 24 hours
-   datetime to   = TimeCurrent() + 60;
-   HistorySelect(from, to);
+   bool selected = false;
+   if(posId > 0)
+      selected = HistorySelectByPosition(posId);
+
+   if(!selected)
+   {
+      datetime from = TimeCurrent() - 86400; // Last 24 hours
+      datetime to   = TimeCurrent() + 60;
+      HistorySelect(from, to);
+   }
 
    int totalDeals = HistoryDealsTotal();
 
@@ -717,13 +733,20 @@ void UpdateCycleOnClose(bool isSuccess, bool isFailure)
       case STAGE_NORMAL_EMA:
          if(isFailure)
          {
-            //--- Move to recovery
-            g_cycleStage = STAGE_RECOVERY;
-            g_recoveryBuyDone = false;
-            g_recoverySellDone = false;
-            g_recoveryBuySuccess = false;
-            g_recoverySellSuccess = false;
-            PrintFormat("CYCLE: Normal EMA failed -> RECOVERY");
+            if(InpEnableRecovery)
+            {
+               //--- Move to recovery
+               g_cycleStage = STAGE_RECOVERY;
+               g_recoveryBuyDone = false;
+               g_recoverySellDone = false;
+               g_recoveryBuySuccess = false;
+               g_recoverySellSuccess = false;
+               PrintFormat("CYCLE: Normal EMA failed -> RECOVERY");
+            }
+            else
+            {
+               PrintFormat("CYCLE: Normal EMA failed (Recovery OFF -> staying in NORMAL EMA)");
+            }
          }
          //--- If success or neutral (CTC), stay in normal EMA
          break;
@@ -731,11 +754,18 @@ void UpdateCycleOnClose(bool isSuccess, bool isFailure)
       case STAGE_RECOVERY:
          if(g_entryType == ENTRY_RECOVERY)
          {
-            //--- Determine which recovery attempt this was using last entry direction
+            //--- Determine which recovery attempt this was using position ID
             long posType = -1;
-            datetime from2 = TimeCurrent() - 86400;
-            datetime to2   = TimeCurrent() + 60;
-            HistorySelect(from2, to2);
+            bool selected = false;
+            if(g_currentPosId > 0)
+               selected = HistorySelectByPosition(g_currentPosId);
+
+            if(!selected)
+            {
+               datetime from2 = TimeCurrent() - 86400;
+               datetime to2   = TimeCurrent() + 60;
+               HistorySelect(from2, to2);
+            }
 
             for(int i = HistoryDealsTotal() - 1; i >= 0; i--)
             {
@@ -882,16 +912,17 @@ bool DetectBullishCrossover(const MqlRates &rates[], const double &emaValues[],
 
    double ema1 = emaValues[1];
    double ema2 = emaValues[2];
+   double tol  = g_point * 0.5;
 
-   //--- Crossover check: previous close below EMA, current close above EMA
-   if(!(rates[2].close < ema2 && rates[1].close > ema1))
+   //--- Crossover check: previous close at/below EMA, current close above EMA
+   if(!(rates[2].close <= ema2 && rates[1].close > ema1))
       return false;
 
    //--- Body must touch or cross the EMA (not wick-only)
    double bodyBottom = MathMin(rates[1].open, rates[1].close);
    double bodyTop    = MathMax(rates[1].open, rates[1].close);
 
-   if(bodyBottom > ema1)
+   if(bodyBottom > ema1 + tol)
       return false;  // Entire body above EMA => only wick crossed below, invalid
 
    //--- Condition A: Previous candle is Green
@@ -922,16 +953,17 @@ bool DetectBearishCrossover(const MqlRates &rates[], const double &emaValues[],
 
    double ema1 = emaValues[1];
    double ema2 = emaValues[2];
+   double tol  = g_point * 0.5;
 
-   //--- Crossover check: previous close above EMA, current close below EMA
-   if(!(rates[2].close > ema2 && rates[1].close < ema1))
+   //--- Crossover check: previous close at/above EMA, current close below EMA
+   if(!(rates[2].close >= ema2 && rates[1].close < ema1))
       return false;
 
    //--- Body must touch or cross the EMA (not wick-only)
    double bodyBottom = MathMin(rates[1].open, rates[1].close);
    double bodyTop    = MathMax(rates[1].open, rates[1].close);
 
-   if(bodyTop < ema1)
+   if(bodyTop < ema1 - tol)
       return false;  // Entire body below EMA => only wick crossed above, invalid
 
    //--- Condition A: Previous candle is Red
@@ -1271,14 +1303,14 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
 
    if(result && g_trade.ResultRetcode() == TRADE_RETCODE_DONE)
    {
-      g_currentTicket = g_trade.ResultDeal();
-
-      //--- If ResultDeal returns 0, try to find the position
+      //--- Resolve actual Position Ticket (ResultDeal() returns Deal ID, not Position Ticket)
+      g_currentTicket = FindOurPosition();
       if(g_currentTicket == 0)
-      {
-         Sleep(100);
-         g_currentTicket = FindOurPosition();
-      }
+         g_currentTicket = g_trade.ResultOrder();
+
+      g_currentPosId = 0;
+      if(g_currentTicket > 0 && PositionSelectByTicket(g_currentTicket))
+         g_currentPosId = (ulong)PositionGetInteger(POSITION_IDENTIFIER);
 
       g_entryPrice = g_trade.ResultPrice();
       if(g_entryPrice <= 0) g_entryPrice = entryPrice;
@@ -1290,10 +1322,10 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
       g_entryType  = type;
       g_lastSignalBar = rates[1].time;
 
-      PrintFormat("TRADE OPENED: %s %s Lots=%.4f Entry=%.5f SL=%.5f TP=%.5f Dist=%.1f Buffer=%.1f%% Type=%s",
+      PrintFormat("TRADE OPENED: %s %s Lots=%.4f Entry=%.5f SL=%.5f TP=%.5f Dist=%.1f Buffer=%.1f%% Type=%s Ticket=%I64u",
                   (dir == SIGNAL_BUY) ? "BUY" : "SELL", _Symbol, lots,
                   g_entryPrice, sl, tp, slDist / g_point, bufferPct,
-                  EnumToString(type));
+                  EnumToString(type), g_currentTicket);
 
       SaveState();
    }
@@ -1387,7 +1419,28 @@ double CalculateLotSize(double slDistancePrice)
    if(lots < g_lotMin)
       return 0;
 
-   return NormalizeDouble(lots, 2);
+   int lotDigits = 0;
+   double step = g_lotStep;
+   while(step < 1.0 && lotDigits < 8)
+   {
+      step *= 10.0;
+      lotDigits++;
+   }
+
+   return NormalizeDouble(lots, lotDigits);
+}
+
+//+------------------------------------------------------------------+
+//| AUTO-DETECT SYMBOL FILLING MODE                                  |
+//+------------------------------------------------------------------+
+ENUM_ORDER_TYPE_FILLING GetSupportedFillingMode()
+{
+   uint filling = (uint)SymbolInfoInteger(_Symbol, SYMBOL_FILLING_MODE);
+   if((filling & SYMBOL_FILLING_FOK) != 0)
+      return ORDER_FILLING_FOK;
+   if((filling & SYMBOL_FILLING_IOC) != 0)
+      return ORDER_FILLING_IOC;
+   return ORDER_FILLING_RETURN;
 }
 
 
@@ -1488,9 +1541,8 @@ void UpdateSRLevels(const MqlRates &rates[], const double &emaValues[], int barC
       if(touches >= InpMinTouches)
       {
          double avgLevel = clusterSum / touches;
-         //--- Prefer the nearest resistance above current price
-         if(bestResTouches == 0 || 
-            (avgLevel < bestResistance && avgLevel > rates[1].close))
+         //--- Prefer the nearest resistance above previous bar close (for genuine fresh breakout)
+         if(avgLevel >= rates[2].close && (bestResTouches == 0 || avgLevel < bestResistance))
          {
             bestResistance = avgLevel;
             bestResTouches = touches;
@@ -1518,9 +1570,8 @@ void UpdateSRLevels(const MqlRates &rates[], const double &emaValues[], int barC
       if(touches >= InpMinTouches)
       {
          double avgLevel = clusterSum / touches;
-         //--- Prefer nearest support below current price
-         if(bestSupTouches == 0 || 
-            (avgLevel > bestSupport && avgLevel < rates[1].close))
+         //--- Prefer nearest support below previous bar close (for genuine fresh breakout)
+         if(avgLevel <= rates[2].close && (bestSupTouches == 0 || avgLevel > bestSupport))
          {
             bestSupport = avgLevel;
             bestSupTouches = touches;
@@ -1752,6 +1803,8 @@ void CheckDirectionalMove(const MqlRates &rates[], const double &emaValues[], in
 //+------------------------------------------------------------------+
 void SaveState()
 {
+   if(MQLInfoInteger(MQL_TESTER)) return;
+
    int handle = FileOpen(g_stateFile, FILE_WRITE | FILE_TXT | FILE_COMMON);
    if(handle == INVALID_HANDLE)
    {
@@ -1769,6 +1822,7 @@ void SaveState()
    FileWriteString(handle, StringFormat("CONDC_PATTERN_TIME=%I64d\n", (long)g_condC_patternTime));
    FileWriteString(handle, StringFormat("CONDC_CROSS_TIME=%I64d\n",   (long)g_condC_crossTime));
    FileWriteString(handle, StringFormat("CURRENT_TICKET=%I64u\n",     g_currentTicket));
+   FileWriteString(handle, StringFormat("CURRENT_POS_ID=%I64u\n",     g_currentPosId));
    FileWriteString(handle, StringFormat("ENTRY_PRICE=%.8f\n",         g_entryPrice));
    FileWriteString(handle, StringFormat("CURRENT_SL=%.8f\n",          g_currentSL));
    FileWriteString(handle, StringFormat("CURRENT_TP=%.8f\n",          g_currentTP));
@@ -1825,6 +1879,7 @@ void LoadState()
       else if(key == "CONDC_PATTERN_TIME")    g_condC_patternTime = (datetime)StringToInteger(value);
       else if(key == "CONDC_CROSS_TIME")      g_condC_crossTime = (datetime)StringToInteger(value);
       else if(key == "CURRENT_TICKET")        g_currentTicket = (ulong)StringToInteger(value);
+      else if(key == "CURRENT_POS_ID")        g_currentPosId = (ulong)StringToInteger(value);
       else if(key == "ENTRY_PRICE")           g_entryPrice = StringToDouble(value);
       else if(key == "CURRENT_SL")            g_currentSL = StringToDouble(value);
       else if(key == "CURRENT_TP")            g_currentTP = StringToDouble(value);
@@ -1888,10 +1943,11 @@ void UpdateChartComment()
    }
 
    Comment(StringFormat("EMA200 Strategy EA | Magic: %d\n"
-                         "Stage: %s%s%s%s%s\n"
+                         "Stage: %s | Recovery Mode: %s%s%s%s%s\n"
                          "Window: %s",
                          InpMagicNumber,
-                         stageStr, recStr, posStr, srStr, condCStr,
+                         stageStr, InpEnableRecovery ? "ON" : "OFF",
+                         recStr, posStr, srStr, condCStr,
                          IsWithinTradingWindow() ? "ACTIVE" : "INACTIVE"));
 }
 

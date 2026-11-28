@@ -96,6 +96,7 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 ### Cycle, Recovery & Schedule
 | Parameter | Default | Description |
 |---|---:|---|
+| `InpEnableRecovery` | `true` | Enables (`true`) or disables (`false`) Stage 2 Recovery Mode |
 | `InpRecoveryOrder` | `RECOVERY_ANY_ORDER` | Recovery execution order (`Any Order`, `BUY First`, or `SELL First`) |
 | `InpWin1Enable` / Times | `true` (`06:00`–`10:00`) | Trading Window 1 (24-hour format) |
 | `InpWin2Enable` / Times | `true` (`13:00`–`15:00`) | Trading Window 2 (24-hour format) |
