@@ -132,16 +132,16 @@ input ENUM_RECOVERY_ORDER InpRecoveryOrder = RECOVERY_ANY_ORDER;           // Re
 
 //--- Trading Time Windows
 input string         Sep9                = "=== Time Window Master ===";   // ─────────────
-input bool           InpEnableTimeWindows= true;                           // Enable Time Windows Filter (ON/OFF)
+input bool           InpEnableTimeWindows= false;                          // Enable Time Windows Filter (ON/OFF)
 input string         Sep9_1              = "=== Time Window 1 ===";        // ─────────────
-input bool           InpWin1Enable       = true;                           // Window 1 Enable (ON/OFF)
+input bool           InpWin1Enable       = false;                          // Window 1 Enable (ON/OFF)
 input int            InpWin1StartHour    = 6;                              // Window 1 Start Hour
 input int            InpWin1StartMin     = 0;                              // Window 1 Start Minute
 input int            InpWin1EndHour      = 10;                             // Window 1 End Hour
 input int            InpWin1EndMin       = 0;                              // Window 1 End Minute
 
 input string         Sep10               = "=== Time Window 2 ===";        // ─────────────
-input bool           InpWin2Enable       = true;                           // Window 2 Enable (ON/OFF)
+input bool           InpWin2Enable       = false;                          // Window 2 Enable (ON/OFF)
 input int            InpWin2StartHour    = 13;                             // Window 2 Start Hour
 input int            InpWin2StartMin     = 0;                              // Window 2 Start Minute
 input int            InpWin2EndHour      = 15;                             // Window 2 End Hour
@@ -1279,23 +1279,43 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
 
    sl = NormalizeDouble(sl, g_digits);
 
-   //--- Get entry price
+   //--- Get current Bid/Ask prices
    g_symInfo.RefreshRates();
-   double entryPrice = 0;
-
-   if(dir == SIGNAL_BUY)
-      entryPrice = g_symInfo.Ask();
-   else
-      entryPrice = g_symInfo.Bid();
-
-   if(entryPrice <= 0)
+   double ask = g_symInfo.Ask();
+   double bid = g_symInfo.Bid();
+   if(ask <= 0 || bid <= 0)
    {
-      Print("ERROR: Invalid entry price");
+      Print("ERROR: Invalid Bid/Ask price");
       return;
    }
 
-   //--- Calculate SL distance
-   double slDist = MathAbs(entryPrice - sl);
+   double entryPrice  = (dir == SIGNAL_BUY) ? ask : bid;
+   double minStopDist = MathMax((double)g_symInfo.StopsLevel() * g_point, g_point * 2.0);
+
+   //--- Validate SL against current market price, spread, and broker StopsLevel
+   if(dir == SIGNAL_BUY)
+   {
+      if(sl >= ask)
+      {
+         PrintFormat("WARNING: BUY SL (%.5f) >= Ask (%.5f), skipping trade", sl, ask);
+         return;
+      }
+      if(sl > bid - minStopDist)
+         sl = NormalizeDouble(bid - minStopDist, g_digits);
+   }
+   else
+   {
+      if(sl <= bid)
+      {
+         PrintFormat("WARNING: SELL SL (%.5f) <= Bid (%.5f), skipping trade", sl, bid);
+         return;
+      }
+      if(sl < ask + minStopDist)
+         sl = NormalizeDouble(ask + minStopDist, g_digits);
+   }
+
+   //--- Calculate exact SL distance from entry
+   double slDist = (dir == SIGNAL_BUY) ? (entryPrice - sl) : (sl - entryPrice);
    if(slDist < g_point)
    {
       Print("WARNING: SL distance too small, skipping");
@@ -1313,39 +1333,25 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
       double tpDist = slDist * rrTarget;
 
       if(dir == SIGNAL_BUY)
-         tp = entryPrice + tpDist;
+      {
+         tp = NormalizeDouble(entryPrice + tpDist, g_digits);
+         if(tp < ask + minStopDist)
+            tp = NormalizeDouble(ask + minStopDist, g_digits);
+      }
       else
-         tp = entryPrice - tpDist;
-
-      tp = NormalizeDouble(tp, g_digits);
+      {
+         tp = NormalizeDouble(entryPrice - tpDist, g_digits);
+         if(tp > bid - minStopDist)
+            tp = NormalizeDouble(bid - minStopDist, g_digits);
+      }
    }
 
-   //--- Calculate lot size
+   //--- Calculate lot size using final SL distance
    double lots = CalculateLotSize(slDist);
    if(lots <= 0)
    {
       PrintFormat("WARNING: Cannot meet risk constraints. SL dist=%.5f, skipping trade", slDist);
       return;
-   }
-
-   //--- Validate stops with broker constraints
-   double minStopLevel = g_symInfo.StopsLevel() * g_point;
-   if(minStopLevel > 0)
-   {
-      if(dir == SIGNAL_BUY)
-      {
-         if((entryPrice - sl) < minStopLevel)
-            sl = NormalizeDouble(entryPrice - minStopLevel, g_digits);
-         if(tp > 0 && (tp - entryPrice) < minStopLevel)
-            tp = NormalizeDouble(entryPrice + minStopLevel, g_digits);
-      }
-      else
-      {
-         if((sl - entryPrice) < minStopLevel)
-            sl = NormalizeDouble(entryPrice + minStopLevel, g_digits);
-         if(tp > 0 && (entryPrice - tp) < minStopLevel)
-            tp = NormalizeDouble(entryPrice - minStopLevel, g_digits);
-      }
    }
 
    //--- Execute trade

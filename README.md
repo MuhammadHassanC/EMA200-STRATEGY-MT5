@@ -110,10 +110,10 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 |---|---:|---|
 | `InpEnableRecovery` | `true` | Enables (`true`) or disables (`false`) Stage 2 Recovery Mode |
 | `InpRecoveryOrder` | `RECOVERY_ANY_ORDER` | Recovery execution order (`Any Order`, `BUY First`, `SELL First`, or `OFF`) |
-| `InpEnableTimeWindows` | `true` | Master ON/OFF switch for trading time window restrictions (`false` = 24/7) |
-| `InpWin1Enable` / Times | `true` (`06:00`–`10:00`) | Trading Window 1 (24-hour format) |
-| `InpWin2Enable` / Times | `true` (`13:00`–`15:00`) | Trading Window 2 (24-hour format) |
-| `InpWin3Enable` / Times | `false` (`20:00`–`22:00`) | Trading Window 3 (supports midnight crossing; disable all 3 for 24/7 trading) |
+| `InpEnableTimeWindows` | `false` | Master ON/OFF switch for trading time window restrictions (`false` = 24/7) |
+| `InpWin1Enable` / Times | `false` (`06:00`–`10:00`) | Trading Window 1 (24-hour format) |
+| `InpWin2Enable` / Times | `false` (`13:00`–`15:00`) | Trading Window 2 (24-hour format) |
+| `InpWin3Enable` / Times | `false` (`20:00`–`22:00`) | Trading Window 3 (supports midnight crossing) |
 | `InpEnableDirDetection` | `true` | Enables (`true`) or disables (`false`) Stage 5 directional swing filter |
 | `InpDirSwingLookback` | `3` | Swing lookback bars for Stage 5 directional detection |
 | `InpDirMinSwings` | `3` | Consecutive higher lows or lower highs needed to reset Stage 5 |
