@@ -52,15 +52,23 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 | Parameter | Default | Description |
 |---|---:|---|
 | `InpMagicNumber` | `200100` | Unique identifier isolating trades and state per chart instance |
-| `InpEnableTrading` | `true` | Master switch for new entries (open trades remain managed when `false`) |
+| `InpEnableTrading` | `true` | Master ON/OFF switch for new entries (open trades remain managed when `false`) |
+| `InpEnableNormalEMA` | `true` | Enables (`true`) or disables (`false`) normal EMA crossover entries (Conditions A & B) |
+| `InpEnableCondA` | `true` | Enables (`true`) or disables (`false`) Condition A (prior candle color rule) |
+| `InpEnableCondB` | `true` | Enables (`true`) or disables (`false`) Condition B (50% midpoint rule) |
+| `InpEnableBodyCrossRule` | `true` | Enables (`true`) or disables (`false`) wick-only crossover rejection filter |
 | `InpEMAPeriod` | `200` | Exponential Moving Average period calculated on M1 |
-| `InpShowEMAOnChart` | `true` | Automatically attaches the EMA indicator line to the main chart |
+| `InpShowEMAOnChart` | `true` | Automatically attaches (`true`) or hides (`false`) the EMA line on the main chart |
 
 ### Risk & Stop Loss
 | Parameter | Default | Description |
 |---|---:|---|
+| `InpEnableFixedRisk` | `true` | Enables (`true`) fixed dollar risk lot sizing; uses `InpFixedLotSize` when `false` |
 | `InpRiskAmount` | `10.0` | Fixed monetary risk per trade in account currency |
+| `InpFixedLotSize` | `0.01` | Fixed lot size used when `InpEnableFixedRisk` is `false` |
 | `InpMaxLotSize` | `10.0` | Maximum allowed lot size cap |
+| `InpSkipExceedingMinLot` | `true` | Skips trade (`true`) when minimum lot risk exceeds `InpRiskAmount` |
+| `InpEnableSLBuffer` | `true` | Enables (`true`) or disables (`false`) dynamic SL buffer percentages |
 | `InpSmallCandlePts` | `50.0` | Candle range threshold (points) for very small candles |
 | `InpLargeCandlePts` | `200.0` | Candle range threshold (points) for very large candles |
 | `InpBufferPctSmall` | `20.0` | SL buffer percentage for very small candles |
@@ -70,14 +78,16 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 ### Take Profit & CTC Breakeven
 | Parameter | Default | Description |
 |---|---:|---|
-| `InpCTC_RR` | `1.0` | Risk-Reward ratio required on candle close to trigger breakeven |
 | `InpEnableCTC` | `true` | Enable or disable Cost-to-Cost breakeven management |
+| `InpCTC_RR` | `1.0` | Risk-Reward ratio required on candle close to trigger breakeven |
+| `InpEnableTP` | `true` | Enables (`true`) or disables (`false`) Take Profit placement |
 | `InpNormalRR` | `10.0` | Take Profit Risk-Reward ratio for EMA and recovery trades |
 | `InpSR_RR` | `5.0` | Take Profit Risk-Reward ratio for S/R breakout trades |
 
 ### Candlestick Patterns (Condition C)
 | Parameter | Default | Description |
 |---|---:|---|
+| `InpEnableCondC` | `true` | Enables (`true`) or disables (`false`) Condition C candlestick pattern entries |
 | `InpMinWickBodyRatio` | `2.0` | Minimum dominant wick-to-body ratio for Hammer / Inverted Hammer |
 | `InpMaxSmallWickPct` | `30.0` | Maximum opposite wick size as a percentage of candle range |
 | `InpMaxBodyPctRange` | `40.0` | Maximum body size as a percentage of candle range |
@@ -85,6 +95,8 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 ### Support & Resistance Detection
 | Parameter | Default | Description |
 |---|---:|---|
+| `InpEnableSR` | `true` | Enables (`true`) or disables (`false`) Stage 3 S/R detection and breakout mode |
+| `InpEnableSRVolFilter` | `true` | Enables (`true`) or disables (`false`) tick volume confirmation on S/R breakouts |
 | `InpSwingStrength` | `5` | Bars on each side required to confirm a swing high or swing low |
 | `InpSR_Lookback` | `200` | Historical M1 bars scanned for swing detection |
 | `InpSR_ClusterPts` | `50.0` | Maximum point distance to cluster nearby swings into one level |
@@ -97,10 +109,12 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 | Parameter | Default | Description |
 |---|---:|---|
 | `InpEnableRecovery` | `true` | Enables (`true`) or disables (`false`) Stage 2 Recovery Mode |
-| `InpRecoveryOrder` | `RECOVERY_ANY_ORDER` | Recovery execution order (`Any Order`, `BUY First`, or `SELL First`) |
+| `InpRecoveryOrder` | `RECOVERY_ANY_ORDER` | Recovery execution order (`Any Order`, `BUY First`, `SELL First`, or `OFF`) |
+| `InpEnableTimeWindows` | `true` | Master ON/OFF switch for trading time window restrictions (`false` = 24/7) |
 | `InpWin1Enable` / Times | `true` (`06:00`–`10:00`) | Trading Window 1 (24-hour format) |
 | `InpWin2Enable` / Times | `true` (`13:00`–`15:00`) | Trading Window 2 (24-hour format) |
 | `InpWin3Enable` / Times | `false` (`20:00`–`22:00`) | Trading Window 3 (supports midnight crossing; disable all 3 for 24/7 trading) |
+| `InpEnableDirDetection` | `true` | Enables (`true`) or disables (`false`) Stage 5 directional swing filter |
 | `InpDirSwingLookback` | `3` | Swing lookback bars for Stage 5 directional detection |
 | `InpDirMinSwings` | `3` | Consecutive higher lows or lower highs needed to reset Stage 5 |
 | `InpDirScanBars` | `50` | Number of bars scanned for directional trend confirmation |

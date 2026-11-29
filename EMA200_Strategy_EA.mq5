@@ -39,7 +39,8 @@ enum ENUM_RECOVERY_ORDER
 {
    RECOVERY_ANY_ORDER  = 0,  // Whichever Signal Comes First (1 BUY + 1 SELL)
    RECOVERY_BUY_FIRST  = 1,  // BUY first, then SELL
-   RECOVERY_SELL_FIRST = 2   // SELL first, then BUY
+   RECOVERY_SELL_FIRST = 2,  // SELL first, then BUY
+   RECOVERY_OFF        = 3   // OFF (Disable Recovery)
 };
 
 enum ENUM_ENTRY_TYPE
@@ -66,20 +67,28 @@ enum ENUM_SIGNAL_DIR
 //--- General
 input string         Sep0                = "=== General ===";              // ─────────────
 input int            InpMagicNumber      = 200100;                         // Magic Number
-input bool           InpEnableTrading    = true;                           // Enable Trading
+input bool           InpEnableTrading    = true;                           // Enable Trading (ON/OFF)
 
 //--- EMA
 input string         Sep1                = "=== EMA Settings ===";         // ─────────────
+input bool           InpEnableNormalEMA  = true;                           // Enable EMA Crossover (ON/OFF)
+input bool           InpEnableCondA      = true;                           // Enable Condition A (ON/OFF)
+input bool           InpEnableCondB      = true;                           // Enable Condition B (ON/OFF)
+input bool           InpEnableBodyCrossRule = true;                        // Enable Body-EMA Cross Filter (ON/OFF)
 input int            InpEMAPeriod        = 200;                            // EMA Period
-input bool           InpShowEMAOnChart   = true;                           // Show 200 EMA On Chart
+input bool           InpShowEMAOnChart   = true;                           // Show 200 EMA On Chart (ON/OFF)
 
 //--- Risk Management
 input string         Sep2                = "=== Risk Management ===";      // ─────────────
+input bool           InpEnableFixedRisk  = true;                           // Enable Fixed $ Risk Lot Sizing (ON/OFF)
 input double         InpRiskAmount       = 10.0;                           // Fixed Risk Amount ($)
+input double         InpFixedLotSize     = 0.01;                           // Fixed Lot Size (if Fixed Risk OFF)
 input double         InpMaxLotSize       = 10.0;                           // Maximum Lot Size
+input bool           InpSkipExceedingMinLot = true;                        // Skip Trade if Min Lot Exceeds Risk (ON/OFF)
 
 //--- Stop Loss Buffer
 input string         Sep3                = "=== SL Dynamic Buffer ===";    // ─────────────
+input bool           InpEnableSLBuffer   = true;                           // Enable Dynamic SL Buffer (ON/OFF)
 input double         InpSmallCandlePts   = 50.0;                           // Small Candle Threshold (points)
 input double         InpLargeCandlePts   = 200.0;                          // Large Candle Threshold (points)
 input double         InpBufferPctSmall   = 20.0;                           // Buffer % - Very Small Candle
@@ -88,22 +97,26 @@ input double         InpBufferPctLarge   = 5.0;                            // Bu
 
 //--- CTC Breakeven
 input string         Sep4                = "=== CTC Breakeven ===";        // ─────────────
+input bool           InpEnableCTC        = true;                           // Enable CTC Breakeven (ON/OFF)
 input double         InpCTC_RR           = 1.0;                            // CTC Trigger Risk-Reward Ratio
-input bool           InpEnableCTC        = true;                           // Enable CTC Breakeven
 
 //--- Take Profit
 input string         Sep5                = "=== Take Profit ===";          // ─────────────
+input bool           InpEnableTP         = true;                           // Enable Take Profit (ON/OFF)
 input double         InpNormalRR         = 10.0;                           // Normal EMA RR Target
 input double         InpSR_RR            = 5.0;                            // S/R Breakout RR Target
 
 //--- Candlestick Pattern Recognition
 input string         Sep6                = "=== Candlestick Patterns ==="; // ─────────────
+input bool           InpEnableCondC      = true;                           // Enable Condition C Patterns (ON/OFF)
 input double         InpMinWickBodyRatio = 2.0;                            // Min Wick-to-Body Ratio
 input double         InpMaxSmallWickPct  = 30.0;                           // Max Opposite Wick (% of range)
 input double         InpMaxBodyPctRange  = 40.0;                           // Max Body (% of range) for pattern
 
 //--- Support & Resistance
 input string         Sep7                = "=== S/R Detection ===";        // ─────────────
+input bool           InpEnableSR         = true;                           // Enable S/R Breakout Mode (ON/OFF)
+input bool           InpEnableSRVolFilter= true;                           // Enable S/R Volume Filter (ON/OFF)
 input int            InpSwingStrength    = 5;                              // Swing Lookback Bars (each side)
 input int            InpSR_Lookback      = 200;                            // S/R Detection Lookback Bars
 input double         InpSR_ClusterPts    = 50.0;                           // Cluster Distance (points)
@@ -118,22 +131,24 @@ input bool           InpEnableRecovery   = true;                           // En
 input ENUM_RECOVERY_ORDER InpRecoveryOrder = RECOVERY_ANY_ORDER;           // Recovery Order
 
 //--- Trading Time Windows
-input string         Sep9                = "=== Time Window 1 ===";        // ─────────────
-input bool           InpWin1Enable       = true;                           // Window 1 Enable
+input string         Sep9                = "=== Time Window Master ===";   // ─────────────
+input bool           InpEnableTimeWindows= true;                           // Enable Time Windows Filter (ON/OFF)
+input string         Sep9_1              = "=== Time Window 1 ===";        // ─────────────
+input bool           InpWin1Enable       = true;                           // Window 1 Enable (ON/OFF)
 input int            InpWin1StartHour    = 6;                              // Window 1 Start Hour
 input int            InpWin1StartMin     = 0;                              // Window 1 Start Minute
 input int            InpWin1EndHour      = 10;                             // Window 1 End Hour
 input int            InpWin1EndMin       = 0;                              // Window 1 End Minute
 
 input string         Sep10               = "=== Time Window 2 ===";        // ─────────────
-input bool           InpWin2Enable       = true;                           // Window 2 Enable
+input bool           InpWin2Enable       = true;                           // Window 2 Enable (ON/OFF)
 input int            InpWin2StartHour    = 13;                             // Window 2 Start Hour
 input int            InpWin2StartMin     = 0;                              // Window 2 Start Minute
 input int            InpWin2EndHour      = 15;                             // Window 2 End Hour
 input int            InpWin2EndMin       = 0;                              // Window 2 End Minute
 
 input string         Sep11               = "=== Time Window 3 ===";        // ─────────────
-input bool           InpWin3Enable       = false;                          // Window 3 Enable
+input bool           InpWin3Enable       = false;                          // Window 3 Enable (ON/OFF)
 input int            InpWin3StartHour    = 20;                             // Window 3 Start Hour
 input int            InpWin3StartMin     = 0;                              // Window 3 Start Minute
 input int            InpWin3EndHour      = 22;                             // Window 3 End Hour
@@ -141,13 +156,14 @@ input int            InpWin3EndMin       = 0;                              // Wi
 
 //--- Directional Move Detection (Stage 5)
 input string         Sep12               = "=== Directional Detection ===";// ─────────────
+input bool           InpEnableDirDetection = true;                         // Enable Directional Detection (ON/OFF)
 input int            InpDirSwingLookback = 3;                              // Swing Lookback for Direction
 input int            InpDirMinSwings     = 3;                              // Min Consecutive Swing Points
 input int            InpDirScanBars      = 50;                             // Bars to Scan for Direction
 
 //--- Time Reference
 input string         Sep13               = "=== Time Reference ===";       // ─────────────
-input bool           InpUseServerTime    = true;                           // Use Server Time (false=Local)
+input bool           InpUseServerTime    = true;                           // Use Server Time (true=Server, false=Local)
 
 //+------------------------------------------------------------------+
 //| GLOBAL VARIABLES                                                 |
@@ -275,7 +291,11 @@ int OnInit()
       LoadState();
 
    //--- If Recovery was turned OFF, do not stay stuck in Recovery stage
-   if(!InpEnableRecovery && g_cycleStage == STAGE_RECOVERY)
+   if((!InpEnableRecovery || InpRecoveryOrder == RECOVERY_OFF) && g_cycleStage == STAGE_RECOVERY)
+      g_cycleStage = STAGE_NORMAL_EMA;
+
+   //--- If S/R mode was turned OFF, reset S/R stages to Normal EMA
+   if(!InpEnableSR && (g_cycleStage == STAGE_SR_TRADING || g_cycleStage == STAGE_SR_SUCCESS || g_cycleStage == STAGE_SR_FAIL))
       g_cycleStage = STAGE_NORMAL_EMA;
 
    //--- Check for existing open position
@@ -379,8 +399,9 @@ void OnTick()
       return;
    }
 
-   //--- Update S/R levels periodically
-   UpdateSRLevels(rates, emaValues, copied);
+   //--- Update S/R levels periodically if enabled
+   if(InpEnableSR)
+      UpdateSRLevels(rates, emaValues, copied);
 
    //--- Route based on cycle stage
    switch(g_cycleStage)
@@ -433,6 +454,8 @@ bool IsNewBar()
 //+------------------------------------------------------------------+
 bool IsWithinTradingWindow()
 {
+   if(!InpEnableTimeWindows) return true;
+
    MqlDateTime dt;
    if(InpUseServerTime)
       TimeToStruct(TimeCurrent(), dt);
@@ -733,7 +756,7 @@ void UpdateCycleOnClose(bool isSuccess, bool isFailure)
       case STAGE_NORMAL_EMA:
          if(isFailure)
          {
-            if(InpEnableRecovery)
+            if(InpEnableRecovery && InpRecoveryOrder != RECOVERY_OFF)
             {
                //--- Move to recovery
                g_cycleStage = STAGE_RECOVERY;
@@ -800,8 +823,16 @@ void UpdateCycleOnClose(bool isSuccess, bool isFailure)
             else if(g_recoveryBuyDone && g_recoverySellDone)
             {
                //--- Both recovery attempts failed
-               g_cycleStage = STAGE_SR_TRADING;
-               PrintFormat("CYCLE: Both recoveries failed -> S/R TRADING");
+               if(InpEnableSR)
+               {
+                  g_cycleStage = STAGE_SR_TRADING;
+                  PrintFormat("CYCLE: Both recoveries failed -> S/R TRADING");
+               }
+               else
+               {
+                  PrintFormat("CYCLE: Both recoveries failed (S/R OFF -> resetting to NORMAL EMA)");
+                  ResetCycleToNormal();
+               }
             }
          }
          break;
@@ -854,32 +885,41 @@ void ProcessEMASignals(const MqlRates &rates[], const double &emaValues[], int b
    //--- Dedup: don't re-signal on the same bar
    if(rates[1].time == g_lastSignalBar) return;
 
-   //--- Update Condition C state machine first
-   UpdateConditionC(rates, emaValues);
-
-   //--- Check Condition C first (has its own independent sequence)
-   if(g_condC_state == 3)
+   //--- Update Condition C state machine first (if enabled)
+   if(InpEnableCondC)
    {
-      ENUM_SIGNAL_DIR condC_dir = (g_condC_direction == 1) ? SIGNAL_BUY : SIGNAL_SELL;
-      ENUM_ENTRY_TYPE condC_type = ENTRY_COND_C;
+      UpdateConditionC(rates, emaValues);
 
-      //--- In recovery mode, check if this direction is allowed
-      if(g_cycleStage == STAGE_RECOVERY)
+      //--- Check Condition C first (has its own independent sequence)
+      if(g_condC_state == 3)
       {
-         if(!IsRecoveryDirectionAllowed(condC_dir)) 
-         {
-            g_condC_state = 0;
-            return;
-         }
-         condC_type = ENTRY_RECOVERY;
-      }
+         ENUM_SIGNAL_DIR condC_dir = (g_condC_direction == 1) ? SIGNAL_BUY : SIGNAL_SELL;
+         ENUM_ENTRY_TYPE condC_type = ENTRY_COND_C;
 
-      ExecuteSignal(condC_dir, rates, emaValues, condC_type);
+         //--- In recovery mode, check if this direction is allowed
+         if(g_cycleStage == STAGE_RECOVERY)
+         {
+            if(!IsRecoveryDirectionAllowed(condC_dir)) 
+            {
+               g_condC_state = 0;
+               return;
+            }
+            condC_type = ENTRY_RECOVERY;
+         }
+
+         ExecuteSignal(condC_dir, rates, emaValues, condC_type);
+         g_condC_state = 0;
+         return;
+      }
+   }
+   else
+   {
       g_condC_state = 0;
-      return;
    }
 
-   //--- Check normal EMA crossover
+   //--- Check normal EMA crossover (if enabled)
+   if(!InpEnableNormalEMA) return;
+
    ENUM_SIGNAL_DIR crossDir = SIGNAL_NONE;
    ENUM_ENTRY_TYPE entryType = ENTRY_NONE;
 
@@ -919,25 +959,29 @@ bool DetectBullishCrossover(const MqlRates &rates[], const double &emaValues[],
       return false;
 
    //--- Body must touch or cross the EMA (not wick-only)
-   double bodyBottom = MathMin(rates[1].open, rates[1].close);
-   double bodyTop    = MathMax(rates[1].open, rates[1].close);
-
-   if(bodyBottom > ema1 + tol)
-      return false;  // Entire body above EMA => only wick crossed below, invalid
+   if(InpEnableBodyCrossRule)
+   {
+      double bodyBottom = MathMin(rates[1].open, rates[1].close);
+      if(bodyBottom > ema1 + tol)
+         return false;  // Entire body above EMA => only wick crossed below, invalid
+   }
 
    //--- Condition A: Previous candle is Green
-   if(rates[2].close > rates[2].open)
+   if(InpEnableCondA && rates[2].close > rates[2].open)
    {
       entryType = ENTRY_EMA_COND_A;
       return true;
    }
 
    //--- Condition B: Midpoint of crossover candle >= EMA
-   double midpoint = (rates[1].high + rates[1].low) / 2.0;
-   if(midpoint >= ema1)
+   if(InpEnableCondB)
    {
-      entryType = ENTRY_EMA_COND_B;
-      return true;
+      double midpoint = (rates[1].high + rates[1].low) / 2.0;
+      if(midpoint >= ema1)
+      {
+         entryType = ENTRY_EMA_COND_B;
+         return true;
+      }
    }
 
    return false;  // Neither A nor B satisfied (C handled separately)
@@ -960,25 +1004,29 @@ bool DetectBearishCrossover(const MqlRates &rates[], const double &emaValues[],
       return false;
 
    //--- Body must touch or cross the EMA (not wick-only)
-   double bodyBottom = MathMin(rates[1].open, rates[1].close);
-   double bodyTop    = MathMax(rates[1].open, rates[1].close);
-
-   if(bodyTop < ema1 - tol)
-      return false;  // Entire body below EMA => only wick crossed above, invalid
+   if(InpEnableBodyCrossRule)
+   {
+      double bodyTop = MathMax(rates[1].open, rates[1].close);
+      if(bodyTop < ema1 - tol)
+         return false;  // Entire body below EMA => only wick crossed above, invalid
+   }
 
    //--- Condition A: Previous candle is Red
-   if(rates[2].close < rates[2].open)
+   if(InpEnableCondA && rates[2].close < rates[2].open)
    {
       entryType = ENTRY_EMA_COND_A;
       return true;
    }
 
    //--- Condition B: Midpoint of crossover candle <= EMA
-   double midpoint = (rates[1].high + rates[1].low) / 2.0;
-   if(midpoint <= ema1)
+   if(InpEnableCondB)
    {
-      entryType = ENTRY_EMA_COND_B;
-      return true;
+      double midpoint = (rates[1].high + rates[1].low) / 2.0;
+      if(midpoint <= ema1)
+      {
+         entryType = ENTRY_EMA_COND_B;
+         return true;
+      }
    }
 
    return false;
@@ -1163,6 +1211,7 @@ void UpdateConditionC(const MqlRates &rates[], const double &emaValues[])
 bool IsRecoveryDirectionAllowed(ENUM_SIGNAL_DIR dir)
 {
    if(g_cycleStage != STAGE_RECOVERY) return true;
+   if(!InpEnableRecovery || InpRecoveryOrder == RECOVERY_OFF) return true;
 
    //--- Determine which direction to attempt next
    bool needBuy  = !g_recoveryBuyDone;
@@ -1210,9 +1259,14 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
       return;
    }
 
-   //--- Dynamic buffer
-   double bufferPct = GetBufferPercentage(slCandle_Range);
-   double buffer = slCandle_Range * (bufferPct / 100.0);
+   //--- Dynamic buffer (if enabled)
+   double bufferPct = 0.0;
+   double buffer    = 0.0;
+   if(InpEnableSLBuffer)
+   {
+      bufferPct = GetBufferPercentage(slCandle_Range);
+      buffer = slCandle_Range * (bufferPct / 100.0);
+   }
 
    if(dir == SIGNAL_BUY)
    {
@@ -1248,20 +1302,23 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
       return;
    }
 
-   //--- Calculate TP based on trade type and RR
-   double rrTarget = InpNormalRR;
-   if(type == ENTRY_SR_BREAKOUT)
-      rrTarget = InpSR_RR;
-
-   double tpDist = slDist * rrTarget;
+   //--- Calculate TP based on trade type and RR (if enabled)
    double tp = 0;
+   if(InpEnableTP)
+   {
+      double rrTarget = InpNormalRR;
+      if(type == ENTRY_SR_BREAKOUT)
+         rrTarget = InpSR_RR;
 
-   if(dir == SIGNAL_BUY)
-      tp = entryPrice + tpDist;
-   else
-      tp = entryPrice - tpDist;
+      double tpDist = slDist * rrTarget;
 
-   tp = NormalizeDouble(tp, g_digits);
+      if(dir == SIGNAL_BUY)
+         tp = entryPrice + tpDist;
+      else
+         tp = entryPrice - tpDist;
+
+      tp = NormalizeDouble(tp, g_digits);
+   }
 
    //--- Calculate lot size
    double lots = CalculateLotSize(slDist);
@@ -1279,14 +1336,14 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
       {
          if((entryPrice - sl) < minStopLevel)
             sl = NormalizeDouble(entryPrice - minStopLevel, g_digits);
-         if((tp - entryPrice) < minStopLevel)
+         if(tp > 0 && (tp - entryPrice) < minStopLevel)
             tp = NormalizeDouble(entryPrice + minStopLevel, g_digits);
       }
       else
       {
          if((sl - entryPrice) < minStopLevel)
             sl = NormalizeDouble(entryPrice + minStopLevel, g_digits);
-         if((entryPrice - tp) < minStopLevel)
+         if(tp > 0 && (entryPrice - tp) < minStopLevel)
             tp = NormalizeDouble(entryPrice - minStopLevel, g_digits);
       }
    }
@@ -1375,6 +1432,23 @@ double GetBufferPercentage(double candleRange)
 //+------------------------------------------------------------------+
 double CalculateLotSize(double slDistancePrice)
 {
+   int lotDigits = 0;
+   double step = g_lotStep;
+   while(step < 1.0 && lotDigits < 8)
+   {
+      step *= 10.0;
+      lotDigits++;
+   }
+
+   //--- If Fixed Monetary Risk is OFF, use Fixed Lot Size
+   if(!InpEnableFixedRisk)
+   {
+      double fixedLots = MathFloor(InpFixedLotSize / g_lotStep) * g_lotStep;
+      if(fixedLots < g_lotMin) fixedLots = g_lotMin;
+      if(fixedLots > g_lotMax) fixedLots = g_lotMax;
+      return NormalizeDouble(fixedLots, lotDigits);
+   }
+
    if(slDistancePrice <= 0 || InpRiskAmount <= 0) return 0;
 
    //--- Refresh tick value (can change with currency rates)
@@ -1401,9 +1475,9 @@ double CalculateLotSize(double slDistancePrice)
    //--- Clamp to broker limits
    if(lots < g_lotMin)
    {
-      //--- Min lot exceeds intended risk -> skip trade per spec
+      //--- Min lot exceeds intended risk -> skip trade if enabled
       double minLotRisk = g_lotMin * riskPerLot;
-      if(minLotRisk > InpRiskAmount)
+      if(InpSkipExceedingMinLot && minLotRisk > InpRiskAmount)
       {
          PrintFormat("WARNING: Min lot (%.4f) risk $%.2f exceeds target $%.2f. Skipping trade.",
                      g_lotMin, minLotRisk, InpRiskAmount);
@@ -1418,14 +1492,6 @@ double CalculateLotSize(double slDistancePrice)
    //--- Final check
    if(lots < g_lotMin)
       return 0;
-
-   int lotDigits = 0;
-   double step = g_lotStep;
-   while(step < 1.0 && lotDigits < 8)
-   {
-      step *= 10.0;
-      lotDigits++;
-   }
 
    return NormalizeDouble(lots, lotDigits);
 }
@@ -1654,8 +1720,8 @@ bool IsBreakoutConfirmed(const MqlRates &bar, double avgVolume, const long &volu
    if(bodyPct < InpBreakoutBodyPct)
       return false;
 
-   //--- Volume check (use bar[1] = completed bar volume)
-   if(avgVolume > 0 && ArraySize(volumes) > 1)
+   //--- Volume check (use bar[1] = completed bar volume, if enabled)
+   if(InpEnableSRVolFilter && avgVolume > 0 && ArraySize(volumes) > 1)
    {
       if((double)volumes[1] < avgVolume * InpVolMultiplier)
          return false;
@@ -1695,6 +1761,13 @@ void CheckPriceReturnToEMA(const MqlRates &rates[], const double &emaValues[])
 //+------------------------------------------------------------------+
 void CheckDirectionalMove(const MqlRates &rates[], const double &emaValues[], int barCount)
 {
+   if(!InpEnableDirDetection)
+   {
+      PrintFormat("CYCLE: Directional Detection OFF -> Resetting to Normal.");
+      ResetCycleToNormal();
+      return;
+   }
+
    int scanBars = MathMin(InpDirScanBars, barCount - InpDirSwingLookback - 1);
    if(scanBars < InpDirSwingLookback * 3) return;
 
@@ -1943,10 +2016,10 @@ void UpdateChartComment()
    }
 
    Comment(StringFormat("EMA200 Strategy EA | Magic: %d\n"
-                         "Stage: %s | Recovery Mode: %s%s%s%s%s\n"
+                         "Stage: %s | Recovery: %s%s%s%s%s\n"
                          "Window: %s",
                          InpMagicNumber,
-                         stageStr, InpEnableRecovery ? "ON" : "OFF",
+                         stageStr, (InpEnableRecovery && InpRecoveryOrder != RECOVERY_OFF) ? "ON" : "OFF",
                          recStr, posStr, srStr, condCStr,
                          IsWithinTradingWindow() ? "ACTIVE" : "INACTIVE"));
 }
