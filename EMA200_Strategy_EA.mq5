@@ -1129,23 +1129,38 @@ void UpdateConditionC(const MqlRates &rates[], const double &emaValues[])
          //--- Verify timing: bar[2] should be the pattern candle
          if(rates[2].time != g_condC_patternTime)
          {
-            //--- Pattern is too old, reset
             g_condC_state = 0;
+            if(IsSpecialPattern(rates[1]))
+            {
+               g_condC_state = 1;
+               g_condC_patternTime = rates[1].time;
+               g_condC_direction = 0;
+               PrintFormat("CondC: Pattern detected at %s", TimeToString(rates[1].time));
+            }
             break;
          }
 
          double ema1 = emaValues[1];
+         double ema2 = emaValues[2];
 
-         //--- Check for bullish cross: Green candle crossing above EMA
-         if(rates[1].close > rates[1].open && rates[1].close > ema1)
+         //--- Bullish cross: Green candle crossing from at/below EMA to close above EMA
+         bool bullishCross = (rates[1].close > rates[1].open) &&
+                             (rates[1].close > ema1) &&
+                             (rates[2].close <= ema2 || rates[1].open <= ema1);
+
+         //--- Bearish cross: Red candle crossing from at/above EMA to close below EMA
+         bool bearishCross = (rates[1].close < rates[1].open) &&
+                             (rates[1].close < ema1) &&
+                             (rates[2].close >= ema2 || rates[1].open >= ema1);
+
+         if(bullishCross)
          {
             g_condC_state = 2;
             g_condC_direction = 1; // BUY
             g_condC_crossTime = rates[1].time;
             PrintFormat("CondC: Bullish cross candle at %s", TimeToString(rates[1].time));
          }
-         //--- Check for bearish cross: Red candle crossing below EMA
-         else if(rates[1].close < rates[1].open && rates[1].close < ema1)
+         else if(bearishCross)
          {
             g_condC_state = 2;
             g_condC_direction = -1; // SELL
@@ -1154,8 +1169,15 @@ void UpdateConditionC(const MqlRates &rates[], const double &emaValues[])
          }
          else
          {
-            //--- Cross didn't happen this bar, reset
+            //--- Cross didn't happen this bar; reset and check if bar[1] starts a new pattern
             g_condC_state = 0;
+            if(IsSpecialPattern(rates[1]))
+            {
+               g_condC_state = 1;
+               g_condC_patternTime = rates[1].time;
+               g_condC_direction = 0;
+               PrintFormat("CondC: Pattern detected at %s", TimeToString(rates[1].time));
+            }
          }
          break;
       }
@@ -1167,6 +1189,13 @@ void UpdateConditionC(const MqlRates &rates[], const double &emaValues[])
          if(rates[2].time != g_condC_crossTime)
          {
             g_condC_state = 0;
+            if(IsSpecialPattern(rates[1]))
+            {
+               g_condC_state = 1;
+               g_condC_patternTime = rates[1].time;
+               g_condC_direction = 0;
+               PrintFormat("CondC: Pattern detected at %s", TimeToString(rates[1].time));
+            }
             break;
          }
 
@@ -1181,6 +1210,12 @@ void UpdateConditionC(const MqlRates &rates[], const double &emaValues[])
             else
             {
                g_condC_state = 0; // Failed confirmation
+               if(IsSpecialPattern(rates[1]))
+               {
+                  g_condC_state = 1;
+                  g_condC_patternTime = rates[1].time;
+                  g_condC_direction = 0;
+               }
             }
          }
          else if(g_condC_direction == -1)
@@ -1194,6 +1229,12 @@ void UpdateConditionC(const MqlRates &rates[], const double &emaValues[])
             else
             {
                g_condC_state = 0;
+               if(IsSpecialPattern(rates[1]))
+               {
+                  g_condC_state = 1;
+                  g_condC_patternTime = rates[1].time;
+                  g_condC_direction = 0;
+               }
             }
          }
          break;
