@@ -127,7 +127,7 @@ input int            InpVolAvgPeriod     = 20;                             // Vo
 
 //--- Recovery
 input string         Sep8                = "=== Recovery Settings ===";    // ─────────────
-input bool           InpEnableRecovery   = true;                           // Enable Recovery Mode (ON/OFF)
+input bool           InpEnableRecovery   = false;                          // Enable Recovery Mode (ON/OFF)
 input ENUM_RECOVERY_ORDER InpRecoveryOrder = RECOVERY_ANY_ORDER;           // Recovery Order
 
 //--- Trading Time Windows
