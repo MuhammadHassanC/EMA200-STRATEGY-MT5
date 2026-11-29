@@ -208,6 +208,7 @@ double   g_slDistance       = 0;   // SL distance at entry for RR calculations
 
 //--- Signal dedup
 datetime g_lastSignalBar   = 0;
+datetime g_lastCtcCheckBar = 0;
 
 //--- S/R levels
 double   g_resistanceLevel = 0;
@@ -600,10 +601,13 @@ void CheckCTCBreakeven()
    else
       ctcTarget = openPrice - ctcDistance;
 
-   //--- Check completed candle (bar[1]) close against CTC target
+   //--- Check completed candle (bar[1]) close against CTC target (evaluate once per bar)
    MqlRates bar[];
    ArraySetAsSeries(bar, true);
    if(CopyRates(_Symbol, PERIOD_M1, 0, 2, bar) < 2) return;
+
+   if(bar[1].time == g_lastCtcCheckBar) return;
+   g_lastCtcCheckBar = bar[1].time;
 
    bool ctcTriggered = false;
 
@@ -697,6 +701,7 @@ void OnPositionClosed()
    g_slDistance     = 0;
    g_entryType     = ENTRY_NONE;
    g_lastSignalBar = 0;
+   g_lastCtcCheckBar = 0;
 
    SaveState();
 }
@@ -1425,6 +1430,7 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
       g_slDistance  = MathAbs(g_entryPrice - sl);
       g_entryType  = type;
       g_lastSignalBar = rates[1].time;
+      g_lastCtcCheckBar = 0;
 
       PrintFormat("TRADE OPENED: %s %s Lots=%.4f Entry=%.5f SL=%.5f TP=%.5f Dist=%.1f Buffer=%.1f%% Type=%s Ticket=%I64u",
                   (dir == SIGNAL_BUY) ? "BUY" : "SELL", _Symbol, lots,
