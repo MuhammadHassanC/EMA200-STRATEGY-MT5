@@ -68,6 +68,7 @@ enum ENUM_SIGNAL_DIR
 input string         Sep0                = "=== General ===";              // ─────────────
 input int            InpMagicNumber      = 200100;                         // Magic Number
 input bool           InpEnableTrading    = true;                           // Enable Trading (ON/OFF)
+input bool           InpShowSignalLabels = true;                           // Show BUY/SELL Signal Labels (ON/OFF)
 
 //--- EMA
 input string         Sep1                = "=== EMA Settings ===";         // ─────────────
@@ -344,6 +345,9 @@ void OnDeinit(const int reason)
       IndicatorRelease(g_emaHandle);
       g_emaHandle = INVALID_HANDLE;
    }
+
+   if(reason == REASON_REMOVE && !MQLInfoInteger(MQL_TESTER))
+      ObjectsDeleteAll(0, StringFormat("EMA200_SIG_%d_", InpMagicNumber));
 
    Comment("");
    PrintFormat("EMA200 EA deinitialized. Reason=%d Stage=%d", reason, (int)g_cycleStage);
@@ -1437,12 +1441,48 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
                   g_entryPrice, sl, tp, slDist / g_point, bufferPct,
                   EnumToString(type), g_currentTicket);
 
+      if(InpShowSignalLabels && !MQLInfoInteger(MQL_OPTIMIZATION))
+      {
+         double labelBase = (dir == SIGNAL_BUY) ? MathMin(rates[0].low, rates[1].low) : MathMax(rates[0].high, rates[1].high);
+         DrawSignalLabel(dir, rates[0].time, labelBase, slCandle_Range, g_currentTicket);
+      }
+
       SaveState();
    }
    else
    {
       PrintFormat("ERROR: Trade execution failed. Retcode=%d Description=%s",
                   g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
+   }
+}
+
+//+------------------------------------------------------------------+
+//| DRAW CLEAN BUY / SELL SIGNAL LABEL ON CHART                      |
+//+------------------------------------------------------------------+
+void DrawSignalLabel(ENUM_SIGNAL_DIR dir, datetime barTime, double basePrice,
+                     double candleRange, ulong ticket)
+{
+   string objName = StringFormat("EMA200_SIG_%d_%I64u", InpMagicNumber, ticket);
+   double offset  = MathMax(candleRange * 0.25, g_point * 8.0);
+   double price   = (dir == SIGNAL_BUY) ? (basePrice - offset) : (basePrice + offset);
+   string text    = (dir == SIGNAL_BUY) ? "BUY SIGNAL" : "SELL SIGNAL";
+   color  clr     = (dir == SIGNAL_BUY) ? C'34,197,94' : C'239,68,68';
+   ENUM_ANCHOR_POINT anchor = (dir == SIGNAL_BUY) ? ANCHOR_UPPER : ANCHOR_LOWER;
+
+   if(ObjectFind(0, objName) >= 0)
+      ObjectDelete(0, objName);
+
+   if(ObjectCreate(0, objName, OBJ_TEXT, 0, barTime, price))
+   {
+      ObjectSetString(0, objName, OBJPROP_TEXT, text);
+      ObjectSetString(0, objName, OBJPROP_FONT, "Arial Bold");
+      ObjectSetInteger(0, objName, OBJPROP_FONTSIZE, 9);
+      ObjectSetInteger(0, objName, OBJPROP_COLOR, clr);
+      ObjectSetInteger(0, objName, OBJPROP_ANCHOR, anchor);
+      ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, objName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, objName, OBJPROP_BACK, false);
+      ChartRedraw(0);
    }
 }
 

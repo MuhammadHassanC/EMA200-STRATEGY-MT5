@@ -53,6 +53,7 @@ Automated MQL5 Expert Advisor implementing a 1-minute (M1) 200 EMA crossover and
 |---|---:|---|
 | `InpMagicNumber` | `200100` | Unique identifier isolating trades and state per chart instance |
 | `InpEnableTrading` | `true` | Master ON/OFF switch for new entries (open trades remain managed when `false`) |
+| `InpShowSignalLabels` | `true` | Draws clean `BUY SIGNAL` / `SELL SIGNAL` text labels on the chart when trades open |
 | `InpEnableNormalEMA` | `true` | Enables (`true`) or disables (`false`) normal EMA crossover entries (Conditions A & B) |
 | `InpEnableCondA` | `true` | Enables (`true`) or disables (`false`) Condition A (prior candle color rule) |
 | `InpEnableCondB` | `true` | Enables (`true`) or disables (`false`) Condition B (50% midpoint rule) |
