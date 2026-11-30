@@ -1443,7 +1443,7 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
 
       if(InpShowSignalLabels && !MQLInfoInteger(MQL_OPTIMIZATION))
       {
-         double labelBase = (dir == SIGNAL_BUY) ? MathMin(rates[0].low, rates[1].low) : MathMax(rates[0].high, rates[1].high);
+         double labelBase = (dir == SIGNAL_BUY) ? MathMin(rates[0].low, g_entryPrice) : MathMax(rates[0].high, g_entryPrice);
          DrawSignalLabel(dir, rates[0].time, labelBase, slCandle_Range, g_currentTicket);
       }
 
@@ -1457,33 +1457,66 @@ void ExecuteSignal(ENUM_SIGNAL_DIR dir, const MqlRates &rates[],
 }
 
 //+------------------------------------------------------------------+
-//| DRAW CLEAN BUY / SELL SIGNAL LABEL ON CHART                      |
+//| DRAW CLEAN BUY / SELL BADGE WITH SOLID BACKGROUND ON CHART       |
 //+------------------------------------------------------------------+
 void DrawSignalLabel(ENUM_SIGNAL_DIR dir, datetime barTime, double basePrice,
                      double candleRange, ulong ticket)
 {
-   string objName = StringFormat("EMA200_SIG_%d_%I64u", InpMagicNumber, ticket);
-   double offset  = MathMax(candleRange * 0.25, g_point * 8.0);
-   double price   = (dir == SIGNAL_BUY) ? (basePrice - offset) : (basePrice + offset);
-   string text    = (dir == SIGNAL_BUY) ? "BUY SIGNAL" : "SELL SIGNAL";
-   color  clr     = (dir == SIGNAL_BUY) ? C'34,197,94' : C'239,68,68';
-   ENUM_ANCHOR_POINT anchor = (dir == SIGNAL_BUY) ? ANCHOR_UPPER : ANCHOR_LOWER;
+   string bgName  = StringFormat("EMA200_SIG_%d_BG_%I64u", InpMagicNumber, ticket);
+   string txtName = StringFormat("EMA200_SIG_%d_TX_%I64u", InpMagicNumber, ticket);
 
-   if(ObjectFind(0, objName) >= 0)
-      ObjectDelete(0, objName);
+   double chartSpan = ChartGetDouble(0, CHART_PRICE_MAX) - ChartGetDouble(0, CHART_PRICE_MIN);
+   double gap       = (chartSpan > 0) ? (chartSpan * 0.018) : MathMax(candleRange * 0.15, g_point * 10.0);
+   double boxHeight = (chartSpan > 0) ? (chartSpan * 0.040) : MathMax(candleRange * 0.40, g_point * 25.0);
 
-   if(ObjectCreate(0, objName, OBJ_TEXT, 0, barTime, price))
+   double pTop = 0, pBot = 0;
+   if(dir == SIGNAL_BUY)
    {
-      ObjectSetString(0, objName, OBJPROP_TEXT, text);
-      ObjectSetString(0, objName, OBJPROP_FONT, "Arial Bold");
-      ObjectSetInteger(0, objName, OBJPROP_FONTSIZE, 9);
-      ObjectSetInteger(0, objName, OBJPROP_COLOR, clr);
-      ObjectSetInteger(0, objName, OBJPROP_ANCHOR, anchor);
-      ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, objName, OBJPROP_HIDDEN, true);
-      ObjectSetInteger(0, objName, OBJPROP_BACK, false);
-      ChartRedraw(0);
+      pTop = basePrice - gap;
+      pBot = pTop - boxHeight;
    }
+   else
+   {
+      pBot = basePrice + gap;
+      pTop = pBot + boxHeight;
+   }
+   double pCenter = (pTop + pBot) / 2.0;
+
+   int      barSec = PeriodSeconds(_Period);
+   if(barSec <= 0) barSec = 60;
+   datetime t1     = barTime - (datetime)(barSec * 1.5);
+   datetime t2     = barTime + (datetime)(barSec * 1.5);
+
+   string text  = (dir == SIGNAL_BUY) ? "BUY" : "SELL";
+   color  bgClr = (dir == SIGNAL_BUY) ? C'22,163,74' : C'220,38,38';
+
+   if(ObjectFind(0, bgName) >= 0)  ObjectDelete(0, bgName);
+   if(ObjectFind(0, txtName) >= 0) ObjectDelete(0, txtName);
+
+   if(ObjectCreate(0, bgName, OBJ_RECTANGLE, 0, t1, pTop, t2, pBot))
+   {
+      ObjectSetInteger(0, bgName, OBJPROP_COLOR, bgClr);
+      ObjectSetInteger(0, bgName, OBJPROP_STYLE, STYLE_SOLID);
+      ObjectSetInteger(0, bgName, OBJPROP_WIDTH, 1);
+      ObjectSetInteger(0, bgName, OBJPROP_FILL, true);
+      ObjectSetInteger(0, bgName, OBJPROP_BACK, true);
+      ObjectSetInteger(0, bgName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, bgName, OBJPROP_HIDDEN, true);
+   }
+
+   if(ObjectCreate(0, txtName, OBJ_TEXT, 0, barTime, pCenter))
+   {
+      ObjectSetString(0, txtName, OBJPROP_TEXT, text);
+      ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Bold");
+      ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 8);
+      ObjectSetInteger(0, txtName, OBJPROP_COLOR, clrWhite);
+      ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, ANCHOR_CENTER);
+      ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
+      ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, true);
+   }
+
+   ChartRedraw(0);
 }
 
 //+------------------------------------------------------------------+
